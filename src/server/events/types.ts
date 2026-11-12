@@ -44,7 +44,9 @@ export type EventType =
   | "brain.unclear"
   | "brain.chat.completed"
   | "brain.chat.discarded"
-  | "brain.unavailable";
+  | "brain.unavailable"
+  // A request the wake word listener heard and the server answered aloud (src/server/voice/heard.ts).
+  | "voice.wake.heard";
 
 /**
  * Operational event — observable system activity, not private model
