@@ -47,6 +47,7 @@ class ListenerLoop:
         self._waiting_since: float | None = None
         self._wake_hits = 0
         self._mic_error: str | None = None
+        self._stt_error: str | None = None
         self._server_error: str | None = None
 
     # --- told from outside -------------------------------------------------
@@ -95,7 +96,7 @@ class ListenerLoop:
                 "state": self._state(),
                 "model": MODEL_NAME,
                 "wakeHits": self._wake_hits,
-                "lastError": self._mic_error or self._server_error,
+                "lastError": self._mic_error or self._stt_error or self._server_error,
             }
 
     def _state(self) -> State:
@@ -117,7 +118,16 @@ class ListenerLoop:
         if not self.mic_wanted:
             return
         started = self._now() - len(segment) / SAMPLE_RATE
-        transcript = self._transcribe(segment).strip()
+        try:
+            transcript = self._transcribe(segment).strip()
+        except Exception:
+            # One bad sentence must not stop the listener; the sentence is dropped.
+            with self._lock:
+                self._stt_error = "Speech to text failed."
+            log.warning("speech to text failed on one sentence")
+            return
+        with self._lock:
+            self._stt_error = None
         if not transcript:
             return
 

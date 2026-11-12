@@ -167,7 +167,9 @@ UI strings read the assistant's name through `useBrand()`.
 - **Anyone can speak a request.** The existing approval gate on risky tool calls is
   the guard. Voice identity is a separate, later piece of work.
 - **Audio stays on the PC.** Audio is held in memory only, never written to disk and
-  never sent anywhere. Transcripts that do not match are dropped and not logged.
+  never sent anywhere. Transcripts that do not match are dropped and not logged. The one
+  exception is by design: after the phrase on its own and the chime, the next sentence
+  that starts within 8 s is sent as the request whatever it says.
 - **Matched requests are logged like typed ones.** The brain already records its
   events. One new event, `voice.wake.heard`, records the outcome and the request's
   length, with the text cut to 200 characters as the brain does.
@@ -231,6 +233,14 @@ Still open, to be measured with the owner's own voice (Task 7 of the plan):
 
 `docs/ARCHITECTURE.md` is a verbatim export and says no voice need exists yet. Voice
 output, dictation and clap wake are already in the code, and this adds voice input.
+
+**Conflict to rule on.** `docs/ARCHITECTURE.md` line 397 says that if voice input is
+ever wanted it is "an OmniRoute config line, not a new adapter", and line 415 lists a
+project's own `faster-whisper` speech stack among things section 0 says JARVIS must
+never build. This branch builds a local `faster-whisper` listener, on the owner's
+decision of 2026-11-12. Per CLAUDE.md the doc wins unless the owner says otherwise,
+so the owner should either confirm the exception (and have the doc updated at its
+source) or ask for the OmniRoute route instead.
 Proposed wording for the owner to add at the source, in section 2 under what Veda
 owns:
 

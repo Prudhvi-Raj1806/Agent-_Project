@@ -22,15 +22,21 @@ class Harness:
         self.heard_calls: list[str] = []
         self.tones: list[str] = []
         self.heard_result: str | Exception = "reply"
+        self.transcribe_fails = False
         self.during_heard: tuple[str, bool] | None = None
         self.loop = ListenerLoop(
-            transcribe=lambda segment: self.says,
+            transcribe=self._transcribe,
             heard=self._heard,
             tone=self.tones.append,
             now=lambda: self.clock,
         )
         self.loop.ready()
         self.loop.apply_config(ON)
+
+    def _transcribe(self, segment) -> str:
+        if self.transcribe_fails:
+            raise RuntimeError("the model blew up")
+        return self.says
 
     def _heard(self, text: str) -> str:
         self.heard_calls.append(text)
@@ -221,3 +227,20 @@ def test_new_phrases_replace_the_old_ones(h):
 
 def test_health_names_the_model(h):
     assert h.loop.health() == {"state": "listening", "model": "base.en", "wakeHits": 0, "lastError": None}
+
+
+def test_a_transcription_that_fails_drops_the_sentence_and_keeps_listening(h):
+    h.transcribe_fails = True
+    h.hear("Hey Veda, what's the weather")
+    assert h.heard_calls == []
+    assert h.loop.health()["state"] == "listening"
+    assert h.loop.mic_wanted is True
+    assert h.loop.health()["lastError"] == "Speech to text failed."
+
+
+def test_the_next_sentence_that_transcribes_clears_that_error(h):
+    h.transcribe_fails = True
+    h.hear("Hey Veda")
+    h.transcribe_fails = False
+    h.hear("let's order pizza")
+    assert h.loop.health()["lastError"] is None

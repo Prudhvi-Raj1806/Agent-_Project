@@ -27,6 +27,7 @@ from audio import Microphone, MicrophoneError
 from client import VedaClient
 from loop import ListenerLoop
 from segmenter import Segmenter
+from supervise import run_guarded
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("LISTENER_PORT", "8881"))
@@ -99,6 +100,13 @@ def capture() -> None:
 
     detector = SpeechDetector()
     segmenter = Segmenter()
+    try:
+        capture_loop(detector, segmenter)
+    finally:
+        microphone.close()
+
+
+def capture_loop(detector, segmenter) -> None:
     while not stopping.is_set():
         if not listener.mic_wanted:
             if microphone.is_open:
@@ -128,12 +136,26 @@ def capture() -> None:
         segment = segmenter.push(frame, detector.is_speech(frame))
         if segment is None:
             continue
+        # Speech spoken while this transcribes waits in the microphone's queue and is read next, not lost.
+        # When a request was sent, heard() closed the microphone; reopening it starts with nothing from before.
         listener.on_segment(segment)
-        # Whatever was captured while transcribing or answering is stale: drop it and start clean.
-        microphone.flush()
-        segmenter.reset()
-        detector.reset()
-    microphone.close()
+
+
+def guarded_poll() -> None:
+    def crashed(err: Exception) -> None:
+        log.error("config polling crashed: %s", type(err).__name__)
+        listener.apply_config(None)  # without a config it must not listen
+
+    run_guarded(poll_config, stopping, on_crash=crashed)
+
+
+def guarded_capture() -> None:
+    def crashed(err: Exception) -> None:
+        log.error("capture crashed: %s", type(err).__name__)
+        microphone.close()
+        listener.mic_failed("The listener hit an error and is restarting.")
+
+    run_guarded(capture, stopping, on_crash=crashed)
 
 
 app = FastAPI(title="Veda wake word listener")
@@ -157,8 +179,9 @@ def main() -> None:
         log.info("another listener already holds %s:%s; this one is exiting", HOST, PORT)
         return
     log.info("starting on %s:%s, Veda server %s", HOST, PORT, VEDA_URL)
-    for target in (load_model, poll_config, capture):
-        threading.Thread(target=target, daemon=True, name=target.__name__).start()
+    threading.Thread(target=load_model, daemon=True, name="load_model").start()
+    threading.Thread(target=guarded_poll, daemon=True, name="poll_config").start()
+    threading.Thread(target=guarded_capture, daemon=True, name="capture").start()
     try:
         uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
     finally:

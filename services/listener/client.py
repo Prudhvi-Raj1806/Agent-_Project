@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 CONFIG_TIMEOUT_S = 2
-# A Hermes mission may run for three minutes before Veda says it is still running.
-HEARD_TIMEOUT_S = 200
+# The server follows a Hermes mission for up to 180 s, after the brain and a spoken hand-off, then speaks the result.
+HEARD_TIMEOUT_S = 300
 
 
 def loopback_only(url: str) -> str:
@@ -20,10 +20,10 @@ def loopback_only(url: str) -> str:
 
 
 class VedaClient:
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, opener=None) -> None:
         self._base = loopback_only(base_url)
         # Never route a local call through a system proxy.
-        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def fetch_config(self) -> dict | None:
         """What the server says the listener may do, or None when it cannot be reached."""
@@ -31,7 +31,9 @@ class VedaClient:
             with self._opener.open(f"{self._base}/api/voice/wake-config", timeout=CONFIG_TIMEOUT_S) as res:
                 body = json.loads(res.read().decode("utf-8"))
             return body if isinstance(body, dict) else None
-        except (OSError, ValueError):
+        except Exception:
+            # Any failure, including a server that dies halfway through its answer (IncompleteRead is not an OSError),
+            # means "unreachable": the listener must never keep listening on a config it could not confirm.
             return None
 
     def post_heard(self, text: str) -> str:
