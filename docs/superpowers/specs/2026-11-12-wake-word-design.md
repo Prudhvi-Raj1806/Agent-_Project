@@ -189,18 +189,31 @@ UI strings read the assistant's name through `useBrand()`.
 The listener logs to `data/logs/listener.log`. It counts wake hits (count only, no
 text) so false triggers can be judged after a few days of use.
 
-## Unverified until built
+## Measured so far, and still open
 
-These are assumptions the implementation must measure, not facts:
+Measured on 2026-11-12 on the owner's PC (Core Ultra 7 258V, 32 GB), using speech
+synthesised by Kokoro and played through the speakers, not the owner's own voice:
 
-- How often Whisper `base.en` transcribes "Veda" as something outside the accepted
-  spellings. The list is editable for this reason; `small.en` is the fallback model.
+- The voice detector bundled with `faster-whisper` can be driven one frame at a time
+  by calling its ONNX session with carried state; its per-frame scores match its
+  whole-file scores to within 0.0003. No extra dependency was needed.
+- Whisper `base.en` transcribed "Hey Veda" in three phrasings correctly each time,
+  in 0.85 to 1.02 s per segment of 1.6 to 3.9 s, on the CPU. Model load takes 6 s.
+- A "Vedanta" sentence did not match.
+- With the dev server and the real microphone: a played clip woke the listener,
+  Veda answered aloud, and the request returned after about 9 s (the mini brain
+  itself took about 8 s that run; the first request after a cold start timed out
+  in the brain and was spoken as "unclear"). Stopping the server released the
+  microphone within 5 s; restarting it resumed listening unaided.
+
+Still open, to be measured with the owner's own voice (Task 7 of the plan):
+
+- How often "Veda" is transcribed as something outside the accepted spellings
+  (`small.en` is the fallback model).
 - How often other speech (calls, video) falsely matches.
 - Processor and battery cost while people are talking near the PC.
-- Delay between the end of the request and the start of the answer.
-- Whether the voice detector bundled with `faster-whisper` can be driven frame by
-  frame. It is built for whole files; if it cannot, the `silero-vad` package is used
-  directly, behind the same `segmenter.py`.
+- Delay from the end of a request to the first spoken word, with a warm brain.
+- Whether Windows shows its microphone-in-use icon only while the listener listens.
 - Whether biasing transcription toward the name (faster-whisper `hotwords`) helps
   without causing false matches on noise. It stays off unless measured to help.
 

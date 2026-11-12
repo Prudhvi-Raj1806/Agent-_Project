@@ -82,6 +82,20 @@ Both names are changed in **Settings → Name and personality**: what the assist
 
 The personality is Hermes's own `SOUL.md`, in Hermes's home folder. The panel edits that file directly (up to 4,000 characters), and each save first copies the previous version beside it as `SOUL.md.bak-dashboard-<time>`. Renaming the assistant does not rewrite the personality, so update the name there too.
 
+## Hey Veda (wake word)
+
+Say "Hey Veda" near the PC and ask out loud: "Hey Veda, what time is it", or "Hey Veda" on its own, wait for the chime, then ask. Veda answers through the PC's speakers, with no window open. The name follows **Settings → Name and personality**.
+
+- **Turn it on:** Settings → Voice → "Hey Veda" wake word (off by default). It needs the listener service, which `npm run app` starts and `npm run app:stop` stops; Settings → Services has a start/stop row. The first run downloads a 150 MB speech model; after that nothing leaves the PC.
+- **How it listens:** the listener holds the microphone only while the switch is on and not muted, and releases it when the Veda server is unreachable. Speech is transcribed on the PC (Whisper `base.en`), kept in memory, and thrown away. Only a sentence that starts with the phrase is sent on, and it is logged like any typed request.
+- **Mute:** press the "Wake word" chip on the Home screen. Muting releases the microphone.
+- **Misheard name:** add the spelling your speech-to-text produces under "Also accept" (starts with vida, vayda, veeda, vader).
+- **Approvals stay on screen.** Veda says it needs an approval and waits; saying "allow" does nothing.
+- **Anyone in earshot can ask,** including a video playing aloud. It does not recognise your voice.
+- **It does not wake a sleeping PC.** While the PC sleeps, nothing of Veda is running.
+
+Design and measurements: `docs/superpowers/specs/2026-11-12-wake-word-design.md`.
+
 ## Mini brain
 
 A small local model hears every typed or spoken request first. It answers small talk itself, runs a fixed list of local skills (time, schedule, system status, briefing, opening VS Code or Obsidian, notes, screenshot, weather, music), and hands anything else to Hermes, saying "That needs Hermes. Handing it over."
