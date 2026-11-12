@@ -10,6 +10,7 @@ import { runProviderCompletion } from "@/server/providers/completion";
 import { fileExists } from "@/server/tools/verification";
 import type { VerificationResult } from "@/server/verification/types";
 import type { ActionDefinition, ActionRunResult } from "./types";
+import { openVedaWindow } from "./veda-window";
 
 const execFileAsync = promisify(execFile);
 
@@ -212,16 +213,16 @@ async function welcomeRoutine(): Promise<ActionRunResult> {
   } catch {
     // best-effort — not installed/on PATH is fine, other steps still run
   }
-  try {
-    await execFileAsync("cmd", ["/c", "start", "", "http://localhost:3000"]);
-    opened.push("your browser");
-  } catch {
-    // best-effort
-  }
-  if (opened.length === 0) {
+  // The Veda app window, never a tab in the normal browser; nothing more is opened if the window is already up.
+  const vedaWindow = await openVedaWindow();
+  if (vedaWindow === "opened") opened.push("the Veda window");
+  if (opened.length === 0 && vedaWindow !== "already-open") {
     return { ok: false, message: "Couldn't open anything for the welcome routine." };
   }
-  return { ok: true, message: `Welcome routine ran — opened ${opened.join(" and ")}.` };
+  return {
+    ok: true,
+    message: opened.length > 0 ? `Welcome routine ran — opened ${opened.join(" and ")}.` : "Welcome routine ran — the Veda window was already open.",
+  };
 }
 
 function withLogging(id: string, run: () => Promise<ActionRunResult>): () => Promise<ActionRunResult> {
