@@ -20,6 +20,9 @@ export interface SettingsShape {
   "voice.kokoroVoice": string;
   "voice.autoSendDictation": boolean;
   "voice.replyDevice": ReplyDevice;
+  "voice.wakeWordEnabled": boolean;
+  "voice.wakeWordMuted": boolean;
+  "voice.wakeWordSpellings": string[];
 }
 
 export const VOICE_PROVIDERS = ["auto", "kokoro", "voicestudio", "elevenlabs", "browser"] as const;
@@ -132,6 +135,24 @@ function parseKokoroVoice(value: unknown): string {
   return voice;
 }
 
+/** Other ways speech-to-text spells the assistant's name. Plain lower-case words only: they are matched against transcripts. */
+const WAKE_SPELLING = /^[a-z][a-z ]{0,31}$/;
+const MAX_WAKE_SPELLINGS = 12;
+const DEFAULT_WAKE_SPELLINGS: readonly string[] = ["vida", "vayda", "veeda", "vader"];
+
+function parseWakeSpellings(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new Error("Expected a list of spellings.");
+  const cleaned: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") throw new Error("Each spelling must be text.");
+    const spelling = item.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!WAKE_SPELLING.test(spelling)) throw new Error("A spelling is 1 to 32 letters and spaces.");
+    if (!cleaned.includes(spelling)) cleaned.push(spelling);
+  }
+  if (cleaned.length > MAX_WAKE_SPELLINGS) throw new Error(`At most ${MAX_WAKE_SPELLINGS} spellings are allowed.`);
+  return cleaned;
+}
+
 /** `VOICESTUDIO_VOICE` from the environment when it is usable, else "alloy". */
 function envVoice(): string {
   const configured = process.env.VOICESTUDIO_VOICE?.trim() ?? "";
@@ -161,6 +182,14 @@ export const SETTING_DEFS: { [K in SettingKey]: SettingDef<SettingsShape[K]> } =
   "voice.kokoroVoice": { default: DEFAULT_KOKORO_VOICE, parse: parseKokoroVoice },
   "voice.autoSendDictation": { default: false, parse: parseBoolean },
   "voice.replyDevice": { default: "this-device", parse: parseOneOf(REPLY_DEVICES) },
+  "voice.wakeWordEnabled": { default: false, parse: parseBoolean },
+  "voice.wakeWordMuted": { default: false, parse: parseBoolean },
+  "voice.wakeWordSpellings": {
+    get default() {
+      return [...DEFAULT_WAKE_SPELLINGS];
+    },
+    parse: parseWakeSpellings,
+  },
 };
 
 /** Every setting at its default, for when the database can't be read. */

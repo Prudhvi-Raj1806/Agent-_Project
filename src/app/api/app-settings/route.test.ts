@@ -35,6 +35,9 @@ describe("/api/app-settings", () => {
       "voice.kokoroVoice": "af_heart",
       "voice.autoSendDictation": false,
       "voice.replyDevice": "this-device",
+      "voice.wakeWordEnabled": false,
+      "voice.wakeWordMuted": false,
+      "voice.wakeWordSpellings": ["vida", "vayda", "veeda", "vader"],
     });
   });
 

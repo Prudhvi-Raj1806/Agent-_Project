@@ -21,7 +21,34 @@ describe("settings store", () => {
       "voice.kokoroVoice": "af_heart",
       "voice.autoSendDictation": false,
       "voice.replyDevice": "this-device",
+      "voice.wakeWordEnabled": false,
+      "voice.wakeWordMuted": false,
+      "voice.wakeWordSpellings": ["vida", "vayda", "veeda", "vader"],
     });
+  });
+
+  it("trims, lower-cases and de-duplicates wake word spellings", () => {
+    setSettings({ "voice.wakeWordSpellings": ["Vida", " vayda ", "VIDA"] });
+    expect(getSetting("voice.wakeWordSpellings")).toEqual(["vida", "vayda"]);
+    setSettings({ "voice.wakeWordSpellings": [] });
+    expect(getSetting("voice.wakeWordSpellings")).toEqual([]);
+  });
+
+  it("rejects wake word spellings that are not a short list of plain words", () => {
+    expect(() => setSettings({ "voice.wakeWordSpellings": "x" as never })).toThrow();
+    expect(() => setSettings({ "voice.wakeWordSpellings": ["v1da"] })).toThrow();
+    expect(() => setSettings({ "voice.wakeWordSpellings": [7 as never] })).toThrow();
+    expect(() => setSettings({ "voice.wakeWordSpellings": ["a".repeat(33)] })).toThrow();
+    expect(() =>
+      setSettings({ "voice.wakeWordSpellings": "abcdefghijklm".split("").map((c) => `v${c}da`) }),
+    ).toThrow();
+  });
+
+  it("stores the wake word switch and mute as booleans only", () => {
+    setSettings({ "voice.wakeWordEnabled": true, "voice.wakeWordMuted": true });
+    expect(getSetting("voice.wakeWordEnabled")).toBe(true);
+    expect(getSetting("voice.wakeWordMuted")).toBe(true);
+    expect(() => setSettings({ "voice.wakeWordEnabled": "yes" as never })).toThrow();
   });
 
   it("round-trips a partial update and leaves other keys at their defaults", () => {
