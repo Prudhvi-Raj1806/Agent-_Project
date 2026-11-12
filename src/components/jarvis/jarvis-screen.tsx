@@ -21,6 +21,8 @@ import { SLOW_NOTICE_MS, askBrain, nextHistory, type BrainResponse, type Exchang
 import { missionSpeech } from "@/lib/jarvis/mission-speech";
 import { useJarvisVoice, type JarvisVoiceState } from "@/lib/jarvis/use-jarvis-voice";
 import { useSpeechInput } from "@/lib/jarvis/use-speech-input";
+import { wakeChip } from "@/lib/jarvis/wake-chip";
+import type { WakeState } from "@/server/voice/wake";
 import { useAppSettings } from "@/lib/settings/app-settings-context";
 import type { NewsItem, ScheduleItem, SystemStatus, WeatherCondition, WeatherStatus } from "@/lib/data/types";
 import type { Mission, PendingToolApproval } from "@/server/missions/types";
@@ -37,6 +39,7 @@ interface JarvisScreenProps {
 interface VoiceStatus {
   speech: "kokoro" | "voicestudio" | "elevenlabs" | "browser";
   handy: { installed: boolean; running: boolean };
+  wake?: WakeState;
 }
 
 const weatherIcon: Record<WeatherCondition, typeof Sun> = {
@@ -109,6 +112,41 @@ function StatusChip({ label, value, ok }: { label: string; value: string; ok: bo
       {label}
       <span className={ok ? "text-muted-foreground" : "text-text-dim"}>{value}</span>
     </span>
+  );
+}
+
+/** The wake word's chip; once the wake word is on it is also the mute button for the microphone. */
+function WakeChip({
+  value,
+  ok,
+  muted,
+  onToggle,
+}: {
+  value: string;
+  ok: boolean;
+  muted: boolean | null;
+  onToggle: () => void;
+}) {
+  const body = (
+    <>
+      <span className={cn("size-1.5 rounded-full", ok ? "bg-status-success" : "bg-status-idle")} />
+      Wake word
+      <span className={ok ? "text-muted-foreground" : "text-text-dim"}>{value}</span>
+    </>
+  );
+  const base = "flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-dim";
+  if (muted === null) return <span className={base}>{body}</span>;
+  const action = muted ? "Unmute the microphone" : "Mute the microphone";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={action}
+      title={action}
+      className={cn(base, "cursor-pointer transition-colors hover:text-foreground max-md:min-h-11")}
+    >
+      {body}
+    </button>
   );
 }
 
@@ -379,6 +417,9 @@ export function JarvisScreen({ system, schedule, weather, news }: JarvisScreenPr
   const WeatherIcon = weather ? weatherIcon[weather.condition] : null;
   const handyChip = handyChipValue(voiceStatus?.handy);
   const handyReady = Boolean(voiceStatus?.handy.running);
+  const wakeEnabled = settings["voice.wakeWordEnabled"];
+  const wakeMuted = settings["voice.wakeWordMuted"];
+  const wakeChipValue = wakeChip(voiceStatus?.wake, wakeEnabled, wakeMuted);
 
   // On the phone the mic uses the browser's speech recognition; on the PC, Handy.
   const speechInput = useSpeechInput((text) => {
@@ -547,6 +588,14 @@ export function JarvisScreen({ system, schedule, weather, news }: JarvisScreenPr
               ok={Boolean(voiceStatus) && voiceStatus?.speech !== "browser"}
             />
             {!remote && <StatusChip label="Handy" value={handyChip.value} ok={handyChip.ok} />}
+            {!remote && (
+              <WakeChip
+                value={wakeChipValue.value}
+                ok={wakeChipValue.ok}
+                muted={wakeEnabled ? wakeMuted : null}
+                onToggle={() => void update({ "voice.wakeWordMuted": !wakeMuted }).catch(() => {})}
+              />
+            )}
             <label className="flex cursor-pointer items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-dim max-md:min-h-11">
               <input
                 type="checkbox"

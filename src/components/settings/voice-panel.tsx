@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Volume2 } from "lucide-react";
 import { speakInBrowser } from "@/lib/jarvis/browser-voice";
 import { voiceTestLine } from "@/lib/jarvis/voice-test-line";
+import { parseSpellings } from "@/lib/jarvis/wake-chip";
 import { useAppSettings } from "@/lib/settings/app-settings-context";
 import type { SettingsShape } from "@/server/settings/schema";
 
@@ -97,6 +98,25 @@ export function VoicePanel() {
       setError(err instanceof Error ? err.message : "Couldn't save that.");
       return false;
     }
+  };
+
+  const savedSpellings = settings["voice.wakeWordSpellings"].join(", ");
+  const [spellings, setSpellings] = useState(savedSpellings);
+  const [shownSpellings, setShownSpellings] = useState(savedSpellings);
+  // The box follows the stored (cleaned) value whenever it changes; a rejected value never changes it, so it stays to be fixed.
+  if (savedSpellings !== shownSpellings) {
+    setShownSpellings(savedSpellings);
+    setSpellings(savedSpellings);
+  }
+
+  /** Saves the "Also accept" field when the owner leaves it. */
+  const saveSpellings = async () => {
+    const wanted = parseSpellings(spellings);
+    if (wanted.join(", ") === savedSpellings) {
+      setSpellings(savedSpellings);
+      return;
+    }
+    await save({ "voice.wakeWordSpellings": wanted });
   };
 
   const testVoice = async () => {
@@ -265,6 +285,41 @@ export function VoicePanel() {
         />
         Send dictation automatically
       </label>
+
+      <div className="flex flex-col gap-1.5">
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={settings["voice.wakeWordEnabled"]}
+            onChange={(e) => save({ "voice.wakeWordEnabled": e.target.checked })}
+            className="size-3.5 accent-[var(--jarvis-cyan)]"
+          />
+          &ldquo;Hey {settings["persona.name"]}&rdquo; wake word
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Say &ldquo;Hey {settings["persona.name"]}&rdquo; near this PC and ask out loud. Speech is transcribed on this
+          PC and never saved.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="wake-spellings" className="text-sm text-foreground">
+          Also accept
+        </label>
+        <input
+          id="wake-spellings"
+          type="text"
+          className={field}
+          value={spellings}
+          placeholder="vida, vayda"
+          onChange={(e) => setSpellings(e.target.value)}
+          onBlur={saveSpellings}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+        />
+        <p className="text-xs text-muted-foreground">Other ways your speech-to-text spells the name.</p>
+      </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={button} onClick={() => void testVoice()} disabled={testing}>
