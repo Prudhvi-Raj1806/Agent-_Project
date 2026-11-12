@@ -12,12 +12,15 @@ interface ClapDetectorContextValue {
   enabled: boolean;
   setEnabled: (next: boolean) => void;
   status: ClapDetectorStatus;
+  /** Music is playing, so claps are being ignored. */
+  pausedForMusic: boolean;
 }
 
 const ClapDetectorContext = createContext<ClapDetectorContextValue>({
   enabled: false,
   setEnabled: () => {},
   status: "idle",
+  pausedForMusic: false,
 });
 
 export function useClapWake(): ClapDetectorContextValue {
@@ -59,7 +62,8 @@ function greetingFor(date: Date, ownerName: string): string {
  */
 export function ClapDetectorProvider({ children }: { children: React.ReactNode }) {
   const [enabled, setEnabledState] = useState(false);
-  const { play } = useSpotifyPlayer();
+  const { play, nowPlaying } = useSpotifyPlayer();
+  const pausedForMusic = nowPlaying?.isPlaying === true;
   const ownerName = useOwnerName();
 
   useEffect(() => {
@@ -90,9 +94,9 @@ export function ClapDetectorProvider({ children }: { children: React.ReactNode }
     speak(greetingFor(new Date(), ownerName));
   }, [play, ownerName]);
 
-  const status = useClapDetector(enabled, runWelcomeRoutine);
+  const status = useClapDetector(enabled, runWelcomeRoutine, pausedForMusic);
 
   return (
-    <ClapDetectorContext.Provider value={{ enabled, setEnabled, status }}>{children}</ClapDetectorContext.Provider>
+    <ClapDetectorContext.Provider value={{ enabled, setEnabled, status, pausedForMusic }}>{children}</ClapDetectorContext.Provider>
   );
 }

@@ -110,4 +110,47 @@ describe("ClapTracker", () => {
     for (t += 20; t < 10_400; t += 20) tracker.push(QUIET, t);
     expect(tracker.push(CLAP, t)).toBe(false); // lockout over: this is only a first clap
   });
+
+  it("ignores everything while suspended (music playing), even two loud claps", () => {
+    const tracker = new ClapTracker();
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t, true);
+    expect(tracker.push(CLAP, t, true)).toBe(false);
+    t += 300;
+    expect(tracker.push(CLAP, t, true)).toBe(false);
+  });
+
+  it("claps made while suspended neither start a lockout nor count once it ends", () => {
+    const tracker = new ClapTracker();
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t, true);
+    tracker.push(CLAP, t, true);
+    t += 300;
+    tracker.push(CLAP, t, true);
+    for (t += 20; t < 1_500; t += 20) tracker.push(QUIET, t, false);
+    tracker.push(CLAP, t);
+    t += 300;
+    expect(tracker.push(CLAP, t)).toBe(true); // heard at once: no lockout was started while suspended
+  });
+
+  it("does not carry a first clap across a suspension", () => {
+    const tracker = new ClapTracker();
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t);
+    tracker.push(CLAP, t); // first clap
+    t += 100;
+    tracker.push(QUIET, t, true); // music starts
+    t += 300;
+    expect(tracker.push(CLAP, t, false)).toBe(false); // only a first clap again
+  });
+
+  it("is conservative about the noise floor right after a suspension", () => {
+    const tracker = new ClapTracker();
+    let t = 0;
+    // Loud music raises the floor while suspended; coming out, music-level sound must not read as claps.
+    for (; t < 3_000; t += 20) tracker.push(0.2, t, true);
+    let triggered = false;
+    for (; t < 6_000; t += 20) triggered ||= tracker.push(0.05, t, false);
+    expect(triggered).toBe(false);
+  });
 });

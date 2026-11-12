@@ -5,12 +5,14 @@ import { useClapWake } from "@/lib/clap/clap-detector-context";
 import { cn } from "@/lib/utils";
 
 export function ClapWakePanel() {
-  const { enabled, setEnabled, status } = useClapWake();
+  const { enabled, setEnabled, status, pausedForMusic } = useClapWake();
 
   const statusLine = !enabled
     ? "Off."
     : status === "listening"
-      ? "Listening for a double-clap."
+      ? pausedForMusic
+        ? "Paused while music plays."
+        : "Listening for a double-clap."
       : status === "denied"
         ? "Microphone access was denied — allow it in your browser's site settings, then toggle this off and on again."
         : status === "unsupported"

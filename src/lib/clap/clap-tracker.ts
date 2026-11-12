@@ -42,8 +42,18 @@ export class ClapTracker {
     this.noiseFloor = this.opts.minRms;
   }
 
-  /** Feed one RMS sample at time `now` (ms, monotonic). Returns true exactly when a double-clap completes. */
-  push(rms: number, now: number): boolean {
+  /**
+   * Feed one RMS sample at time `now` (ms, monotonic). Returns true exactly when a double-clap completes.
+   * `suspended` (music is playing) makes it ignore the sample: nothing counts, no lockout starts, a half-finished
+   * clap is forgotten, and the noise floor starts conservatively again for when listening resumes.
+   */
+  push(rms: number, now: number, suspended = false): boolean {
+    if (suspended) {
+      this.firstClapAt = 0;
+      this.noiseFloor = this.opts.minRms;
+      return false;
+    }
+
     const { spikeRatio, minRms, cooldownMs, doubleClapWindowMs, noiseFloorAlpha, lockoutMs } = this.opts;
 
     if (now < this.lockedUntil) {
