@@ -1,5 +1,5 @@
 <#
-  Stops Veda's production server and the Kokoro voice, and closes the Veda window.
+  Stops Veda's production server, the Kokoro voice and the wake word listener, and closes the Veda window.
 
   Processes are found by their command line, not by port (Windows doesn't report
   who owns a listening port to a normal user), and only ones that point into
@@ -8,6 +8,7 @@
 $Root = Split-Path -Parent $PSScriptRoot
 $rootLower = $Root.ToLowerInvariant()
 $kokoroDir = (Join-Path $Root 'services\kokoro').ToLowerInvariant()
+$listenerDir = (Join-Path $Root 'services\listener').ToLowerInvariant()
 $windowProfile = (Join-Path $env:LOCALAPPDATA 'Veda\window-profile').ToLowerInvariant()
 
 $all = @(Get-CimInstance Win32_Process)
@@ -48,6 +49,16 @@ if ($kokoro.Count -eq 0) { Write-Host '[Veda] The Kokoro voice was not running.'
 else {
   foreach ($process in $kokoro) { Stop-Tree ([int]$process.ProcessId) }
   Write-Host '[Veda] Stopped the Kokoro voice.'
+}
+
+# 2b. The wake word listener: stopping it also releases the microphone.
+$listener = @($all | Where-Object {
+  ($_.Name -eq 'python.exe' -or $_.Name -eq 'uv.exe') -and (Get-Line $_).Contains($listenerDir) -and (Get-Line $_).Contains('server.py')
+})
+if ($listener.Count -eq 0) { Write-Host '[Veda] The wake word listener was not running.' }
+else {
+  foreach ($process in $listener) { Stop-Tree ([int]$process.ProcessId) }
+  Write-Host '[Veda] Stopped the wake word listener.'
 }
 
 # 3. The Veda app window: the browser started with Veda's own profile folder.

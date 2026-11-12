@@ -5,7 +5,8 @@ import { getHermesAdapter } from "@/server/hermes/factory";
 import { startHermesGateway, stopHermesGateway } from "@/server/hermes/gateway";
 import type { ServiceDef } from "./controller";
 import { kokoroBaseUrl } from "@/server/voice/tts";
-import { findProcesses, isKokoroServer, isVoiceStudioMain, killPids, spawnDetached, tcpOpen } from "./process";
+import { wakeListenerState, type WakeState } from "@/server/voice/wake";
+import { findProcesses, isPythonServerIn, isVoiceStudioMain, killPids, spawnDetached, tcpOpen } from "./process";
 
 const run = promisify(execFile);
 
@@ -57,7 +58,42 @@ const kokoro: ServiceDef = {
     const dir = kokoroDir();
     const mine = [];
     for (const image of ["python.exe", "uv.exe"]) {
-      mine.push(...(await findProcesses(image)).filter((p) => isKokoroServer(p.commandLine, dir)));
+      mine.push(...(await findProcesses(image)).filter((p) => isPythonServerIn(p.commandLine, dir)));
+    }
+    await killPids(mine.map((p) => p.pid), true);
+  },
+};
+
+/** The wake word listener lives in this project too, so its folder is fixed and never comes from a request. */
+function listenerDir(): string {
+  return path.join(process.cwd(), "services", "listener");
+}
+
+const LISTENER_DETAIL: Record<Exclude<WakeState, "not-running">, string> = {
+  loading: "Loading the speech model",
+  listening: "Listening",
+  muted: "Mic muted",
+  off: "Wake word is off in Settings",
+  busy: "Answering",
+  "no-mic": "No microphone",
+};
+
+const listener: ServiceDef = {
+  id: "listener",
+  label: "Wake word listener",
+  async probe() {
+    const state = await wakeListenerState();
+    return state === "not-running" ? { running: false, detail: null } : { running: true, detail: LISTENER_DETAIL[state] };
+  },
+  async start() {
+    const dir = listenerDir();
+    spawnDetached(process.env.UV_PATH?.trim() || "uv", ["run", "--project", dir, "python", path.join(dir, "server.py")]);
+  },
+  async stop() {
+    const dir = listenerDir();
+    const mine = [];
+    for (const image of ["python.exe", "uv.exe"]) {
+      mine.push(...(await findProcesses(image)).filter((p) => isPythonServerIn(p.commandLine, dir)));
     }
     await killPids(mine.map((p) => p.pid), true);
   },
@@ -129,5 +165,5 @@ const ollama: ServiceDef = {
 };
 
 export function getServiceDefs(): ServiceDef[] {
-  return [hermes, kokoro, voicestudio, omniroute, ollama];
+  return [hermes, kokoro, listener, voicestudio, omniroute, ollama];
 }

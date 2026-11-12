@@ -1,7 +1,40 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetDbForTests } from "@/server/db/client";
 import { setSettings } from "@/server/settings/store";
-import { buildWakePhrases, normalizeSpoken, wakeConfig, WAKE_GREETINGS } from "./wake";
+import { buildWakePhrases, normalizeSpoken, wakeConfig, wakeListenerState, WAKE_GREETINGS } from "./wake";
+
+const answering = (status: number, body: unknown) =>
+  (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+describe("wakeListenerState", () => {
+  it("reports the listener's own state", async () => {
+    expect(await wakeListenerState(answering(200, { state: "listening" }))).toBe("listening");
+    expect(await wakeListenerState(answering(200, { state: "no-mic" }))).toBe("no-mic");
+  });
+
+  it("asks the listener on this PC only", async () => {
+    let asked = "";
+    const spy = (async (url: string) => {
+      asked = url;
+      return new Response(JSON.stringify({ state: "off" }));
+    }) as unknown as typeof fetch;
+    await wakeListenerState(spy);
+    expect(asked).toBe("http://127.0.0.1:8881/health");
+  });
+
+  it("is not-running when nothing answers", async () => {
+    const refused = (async () => {
+      throw new Error("ECONNREFUSED");
+    }) as unknown as typeof fetch;
+    expect(await wakeListenerState(refused)).toBe("not-running");
+  });
+
+  it("is not-running on an error or an answer it does not understand", async () => {
+    expect(await wakeListenerState(answering(500, { state: "listening" }))).toBe("not-running");
+    expect(await wakeListenerState(answering(200, { state: "something-else" }))).toBe("not-running");
+    expect(await wakeListenerState(answering(200, "nope"))).toBe("not-running");
+  });
+});
 
 describe("normalizeSpoken", () => {
   it("lower-cases, drops punctuation and collapses spaces", () => {

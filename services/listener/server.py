@@ -13,6 +13,7 @@ Listens on 127.0.0.1 only (LISTENER_PORT, default 8881). VEDA_URL defaults to ht
 
 import logging
 import os
+import socket
 import threading
 import time
 from logging.handlers import RotatingFileHandler
@@ -143,8 +144,18 @@ def health() -> dict:
     return listener.health()
 
 
+def already_running() -> bool:
+    """True when something already answers on the listener's port: a second copy must not open the microphone too."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex((HOST, PORT)) == 0
+
+
 def main() -> None:
     setup_logging()
+    if already_running():
+        log.info("another listener already holds %s:%s; this one is exiting", HOST, PORT)
+        return
     log.info("starting on %s:%s, Veda server %s", HOST, PORT, VEDA_URL)
     for target in (load_model, poll_config, capture):
         threading.Thread(target=target, daemon=True, name=target.__name__).start()

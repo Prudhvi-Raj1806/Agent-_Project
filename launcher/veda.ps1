@@ -1,5 +1,5 @@
 <#
-  Starts Veda as a desktop app: production server, Kokoro voice, and an app window.
+  Starts Veda as a desktop app: production server, Kokoro voice, wake word listener, and an app window.
 
     veda.ps1              start whatever isn't running, then open the Veda window
     veda.ps1 -NoWindow    start the services only (use this for start-at-login)
@@ -24,6 +24,8 @@ $KokoroPort = 8880
 $Url = "http://127.0.0.1:$Port"
 $LogDir = Join-Path $Root 'data\logs'
 $KokoroDir = Join-Path $Root 'services\kokoro'
+$ListenerPort = 8881
+$ListenerDir = Join-Path $Root 'services\listener'
 
 function Say([string]$Message) { Write-Host "[Veda] $Message" }
 
@@ -94,6 +96,19 @@ try {
         -RedirectStandardOutput (Join-Path $LogDir 'kokoro.log') -RedirectStandardError (Join-Path $LogDir 'kokoro.err.log')
     } else {
       Say 'uv was not found, so Kokoro was skipped (Veda will use a fallback voice).'
+    }
+  }
+
+  # 2b. Wake word listener ("Hey Veda"). It holds no microphone until the wake word is switched on in Settings.
+  if ((Test-Path (Join-Path $ListenerDir '.venv')) -and -not (Test-Http "http://127.0.0.1:$ListenerPort/health")) {
+    $uv = Get-Command uv -ErrorAction SilentlyContinue
+    if ($uv) {
+      Say 'Starting the wake word listener...'
+      Start-Process -FilePath $uv.Source -WindowStyle Hidden `
+        -ArgumentList @('run', '--project', "`"$ListenerDir`"", 'python', "`"$(Join-Path $ListenerDir 'server.py')`"") `
+        -RedirectStandardOutput (Join-Path $LogDir 'listener.out.log') -RedirectStandardError (Join-Path $LogDir 'listener.err.log')
+    } else {
+      Say 'uv was not found, so the wake word listener was skipped.'
     }
   }
 

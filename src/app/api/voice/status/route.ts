@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { handyStatus } from "@/server/voice/handy";
 import { currentVoicePrefs } from "@/server/voice/prefs";
+import { wakeListenerState } from "@/server/voice/wake";
 import { pcPlaybackSupported } from "@/server/voice/pc-playback";
 import {
   effectiveSpeechProvider,
@@ -16,7 +17,12 @@ export const dynamic = "force-dynamic";
  * would use given the owner's choice. Drives the status chips on /jarvis.
  */
 export async function GET() {
-  const [kokoro, voiceStudio, handy] = await Promise.all([kokoroReachable(), voiceStudioReachable(), handyStatus()]);
+  const [kokoro, voiceStudio, handy, wake] = await Promise.all([
+    kokoroReachable(),
+    voiceStudioReachable(),
+    handyStatus(),
+    wakeListenerState(),
+  ]);
   const { provider } = currentVoicePrefs();
   const speech = effectiveSpeechProvider(provider, {
     kokoro,
@@ -27,6 +33,7 @@ export async function GET() {
     speech,
     choice: provider,
     handy,
+    wake,
     pcPlayback: pcPlaybackSupported(),
   });
 }

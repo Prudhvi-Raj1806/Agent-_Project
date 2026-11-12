@@ -29,6 +29,24 @@ export function buildWakePhrases(name: string, spellings: string[]): string[] {
   return phrases.sort((a, b) => b.length - a.length);
 }
 
+/** What the listener reports about itself, plus "not-running" when nothing answers on its port. */
+export const WAKE_STATES = ["loading", "listening", "muted", "off", "busy", "no-mic"] as const;
+export type WakeState = (typeof WAKE_STATES)[number] | "not-running";
+
+/** Asks the listener on this PC how it is doing. Never throws: silence is "not-running". */
+export async function wakeListenerState(fetchImpl: typeof fetch = fetch): Promise<WakeState> {
+  const port = /^\d{2,5}$/.test(process.env.LISTENER_PORT ?? "") ? process.env.LISTENER_PORT : "8881";
+  try {
+    const res = await fetchImpl(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1_500) });
+    if (!res.ok) return "not-running";
+    const body = (await res.json()) as { state?: unknown } | null;
+    const state = body?.state;
+    return (WAKE_STATES as readonly unknown[]).includes(state) ? (state as WakeState) : "not-running";
+  } catch {
+    return "not-running";
+  }
+}
+
 export interface WakeConfig {
   /** The owner switched the wake word on. */
   enabled: boolean;

@@ -84,8 +84,8 @@ export function isVoiceStudioMain(commandLine: string): boolean {
   return commandLine.trim() !== "" && !/--type=/.test(commandLine);
 }
 
-/** Kokoro's launcher and its Python process: recognised by the server script in this project's own folder. */
-export function isKokoroServer(commandLine: string, serverDir: string): boolean {
+/** A local Python service's launcher and its Python process: recognised by the server script in that service's own folder. */
+export function isPythonServerIn(commandLine: string, serverDir: string): boolean {
   const normalise = (value: string) => value.toLowerCase().replace(/\//g, "\\");
   const line = normalise(commandLine);
   return line.includes(normalise(serverDir)) && line.includes("server.py");
