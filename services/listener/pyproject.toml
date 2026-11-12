@@ -1,0 +1,19 @@
+[project]
+name = "veda-listener"
+version = "0.1.0"
+description = "Local wake word listener: hears the wake phrase on this PC and hands the request to the Veda server"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "faster-whisper",
+  "sounddevice",
+  "numpy",
+  "fastapi",
+  "uvicorn",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

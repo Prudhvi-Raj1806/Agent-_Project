@@ -51,3 +51,7 @@ next-env.d.ts
 /services/kokoro/.venv/
 __pycache__/
 /services/kokoro/custom_voices/*.pt
+
+# local wake word listener
+/services/listener/.venv/
+.pytest_cache/
