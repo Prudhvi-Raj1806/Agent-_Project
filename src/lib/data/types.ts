@@ -19,7 +19,9 @@ export type NewsCategory =
   | "Developer Tools"
   | "Policy"
   | "Research"
-  | "Security";
+  | "Security"
+  | "Startups"
+  | "General";
 
 export interface NewsItem {
   id: string;

@@ -2,7 +2,7 @@ import { ImaFeedView } from "@/components/ima/ima-feed-view";
 import { getNews } from "@/server/news/service";
 import { getBrand, getOwnerName } from "@/server/settings/brand";
 
-// RSS feeds change constantly — read fresh per request, not baked into the build.
+// The feed changes constantly — read fresh per request, not baked into the build.
 export const dynamic = "force-dynamic";
 
 export default async function ImaPage() {
