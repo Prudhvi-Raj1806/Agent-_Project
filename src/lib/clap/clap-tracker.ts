@@ -9,6 +9,11 @@ export interface ClapTrackerOptions {
   doubleClapWindowMs?: number;
   /** EMA smoothing factor for the rolling noise floor, applied only on non-spike samples. */
   noiseFloorAlpha?: number;
+  /**
+   * After a double clap, ignore everything for this long. The welcome routine speaks a greeting and starts music,
+   * and that sound reads as more claps; without a lockout it triggers itself again and again.
+   */
+  lockoutMs?: number;
 }
 
 const DEFAULTS: Required<ClapTrackerOptions> = {
@@ -17,6 +22,7 @@ const DEFAULTS: Required<ClapTrackerOptions> = {
   cooldownMs: 250,
   doubleClapWindowMs: 700,
   noiseFloorAlpha: 0.02,
+  lockoutMs: 60_000,
 };
 
 /**
@@ -29,6 +35,7 @@ export class ClapTracker {
   private noiseFloor: number;
   private lastSpikeAt = -Infinity;
   private firstClapAt = 0;
+  private lockedUntil = -Infinity;
 
   constructor(opts: ClapTrackerOptions = {}) {
     this.opts = { ...DEFAULTS, ...opts };
@@ -37,13 +44,21 @@ export class ClapTracker {
 
   /** Feed one RMS sample at time `now` (ms, monotonic). Returns true exactly when a double-clap completes. */
   push(rms: number, now: number): boolean {
-    const { spikeRatio, minRms, cooldownMs, doubleClapWindowMs, noiseFloorAlpha } = this.opts;
+    const { spikeRatio, minRms, cooldownMs, doubleClapWindowMs, noiseFloorAlpha, lockoutMs } = this.opts;
+
+    if (now < this.lockedUntil) {
+      // Locked out after a double clap: nothing counts, but the noise floor keeps following the room.
+      this.noiseFloor = this.noiseFloor * (1 - noiseFloorAlpha) + rms * noiseFloorAlpha;
+      this.firstClapAt = 0;
+      return false;
+    }
     const isSpike = rms > minRms && rms > this.noiseFloor * spikeRatio && now - this.lastSpikeAt > cooldownMs;
 
     if (isSpike) {
       this.lastSpikeAt = now;
       if (this.firstClapAt && now - this.firstClapAt <= doubleClapWindowMs) {
         this.firstClapAt = 0;
+        this.lockedUntil = now + lockoutMs;
         return true;
       }
       this.firstClapAt = now;

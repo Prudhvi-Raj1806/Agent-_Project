@@ -66,4 +66,48 @@ describe("ClapTracker", () => {
     }
     expect(triggered).toBe(false);
   });
+
+  it("does not trigger again while the sound the routine itself makes plays on", () => {
+    const tracker = new ClapTracker();
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t);
+    tracker.push(CLAP, t); // clap 1
+    t += 300;
+    expect(tracker.push(CLAP, t)).toBe(true); // clap 2: the welcome routine starts
+
+    // The routine speaks a greeting and resumes music: pulses every 320 ms, each loud enough to look like a clap.
+    let again = false;
+    const end = t + 20_000;
+    for (t += 20; t < end; t += 20) {
+      const phase = (t / 20) % 16;
+      again ||= tracker.push(phase < 5 ? 0.15 : QUIET, t);
+    }
+    expect(again).toBe(false);
+  });
+
+  it("listens for claps again once the lockout has passed", () => {
+    const tracker = new ClapTracker({ lockoutMs: 10_000 });
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t);
+    tracker.push(CLAP, t);
+    t += 300;
+    expect(tracker.push(CLAP, t)).toBe(true);
+    for (t += 20; t < 12_000; t += 20) tracker.push(QUIET, t);
+    tracker.push(CLAP, t);
+    t += 300;
+    expect(tracker.push(CLAP, t)).toBe(true);
+  });
+
+  it("does not carry a half-finished clap out of the lockout", () => {
+    const tracker = new ClapTracker({ lockoutMs: 10_000 });
+    let t = 0;
+    for (; t < 500; t += 20) tracker.push(QUIET, t);
+    tracker.push(CLAP, t);
+    t += 300;
+    expect(tracker.push(CLAP, t)).toBe(true);
+    t += 5_000;
+    expect(tracker.push(CLAP, t)).toBe(false); // inside the lockout: ignored, not remembered as a first clap
+    for (t += 20; t < 10_400; t += 20) tracker.push(QUIET, t);
+    expect(tracker.push(CLAP, t)).toBe(false); // lockout over: this is only a first clap
+  });
 });
